@@ -1,6 +1,11 @@
 import { Router, Request, Response } from "express";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { prisma } from "../lib/prisma.js";
+import {
+  debitWallet,
+  InsufficientFundsError,
+  WalletNotFoundError,
+} from "../lib/wallet.js";
 import { validate } from "../middleware/validate.middleware.js";
 import { placeBetSchema } from "../schemas/bets.schema.js";
 import { paginationSchema } from "../schemas/pagination.schemas.js";
@@ -97,20 +102,14 @@ router.post(
       // This is critical — we never want to deduct wallet funds without creating
       // the bet, or create a bet without deducting funds.
       const bet = await prisma.$transaction(async (tx) => {
-        // 4a. Fetch the user's wallet and check they have enough balance.
-        // We do this INSIDE the transaction so the balance check and deduction
-        // are atomic — no risk of two concurrent bets both passing the check.
-        const wallet = await tx.wallet.findUnique({ where: { userId } });
-        if (!wallet) throw new Error("wallet not found");
-        if (Number(wallet.balance) < stake)
-          throw new Error("Insufficient funds");
-
-        // 4b. Deduct the stake from the wallet.
-        // `decrement` is a Prisma helper — it's equivalent to balance = balance - stake.
-        await tx.wallet.update({
-          where: { userId },
-          data: { balance: { decrement: stake } },
-        });
+        // 4a+4b. Check the balance AND deduct the stake in ONE guarded statement
+        // (UPDATE ... WHERE balance >= stake). A separate read-then-write would let
+        // two simultaneous bets both pass the check. See src/lib/wallet.ts.
+        const { walletId, balanceBefore, balanceAfter } = await debitWallet(
+          tx,
+          userId,
+          stake,
+        );
 
         // 4c. Create the parent Bet record.
         // This stores the overall bet summary — type, stake, odds, potential payout.
@@ -149,12 +148,12 @@ router.post(
         await tx.transaction.create({
           data: {
             userId,
-            walletId: wallet.id,
+            walletId,
             betId: bet.id,
             type: "BET_PLACED",
             amount: stake,
-            balanceBefore: wallet.balance,
-            balanceAfter: Number(wallet.balance) - stake,
+            balanceBefore,
+            balanceAfter,
             status: "COMPLETED",
           },
         });
@@ -165,8 +164,10 @@ router.post(
 
       return res.status(201).json(bet);
     } catch (error) {
-      if (error instanceof Error && error.message === "Insufficient funds") {
+      if (error instanceof InsufficientFundsError) {
         res.status(400).json({ message: "Insufficient funds" });
+      } else if (error instanceof WalletNotFoundError) {
+        res.status(404).json({ message: "Wallet not found" });
       } else {
         res.status(500).json({ message: "Server error" });
       }

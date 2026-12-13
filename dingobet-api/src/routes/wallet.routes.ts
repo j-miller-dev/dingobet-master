@@ -5,6 +5,11 @@ import { validate } from "../middleware/validate.middleware.js";
 import { amountSchema } from "../schemas/wallet.schemas.js";
 import { paginationSchema } from "../schemas/pagination.schemas.js";
 import { getIO } from "../lib/socket.js";
+import {
+  debitWallet,
+  InsufficientFundsError,
+  WalletNotFoundError,
+} from "../lib/wallet.js";
 
 const router: Router = Router();
 //  For the wallet, it's two endpoints:
@@ -123,30 +128,26 @@ router.post(
       const userId = req.user!.id;
       const { amount } = req.body;
 
-      const wallet = await prisma.wallet.findUnique({ where: { userId } });
-      if (!wallet) return res.status(404).json({ message: "Wallet not found" });
-
-      if (Number(wallet.balance) < amount)
-        return res.status(400).json({ message: "Insufficient funds" });
-
+      // Check + debit in one guarded statement inside the transaction (src/lib/wallet.ts).
       const updated = await prisma.$transaction(async (tx) => {
-        const w = await tx.wallet.update({
-          where: { userId },
-          data: { balance: { decrement: amount } },
-        });
+        const { walletId, balanceBefore, balanceAfter } = await debitWallet(
+          tx,
+          userId,
+          amount,
+        );
         await tx.transaction.create({
           data: {
             userId,
-            walletId: wallet.id,
+            walletId,
             type: "WITHDRAWAL",
             amount,
-            balanceBefore: wallet.balance,
-            balanceAfter: Number(wallet.balance) - amount,
+            balanceBefore,
+            balanceAfter,
             status: "COMPLETED",
           },
         });
 
-        return w;
+        return tx.wallet.findUniqueOrThrow({ where: { userId } });
       });
 
       // Notify the user their wallet has been updated — outside transaction so it only fires on success
@@ -166,6 +167,10 @@ router.post(
 
       res.json({ balance: updated.balance, currency: updated.currency });
     } catch (error) {
+      if (error instanceof InsufficientFundsError)
+        return res.status(400).json({ message: "Insufficient funds" });
+      if (error instanceof WalletNotFoundError)
+        return res.status(404).json({ message: "Wallet not found" });
       res.status(500).json({ message: "Server error" });
     }
   },
