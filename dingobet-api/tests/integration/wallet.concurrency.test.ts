@@ -30,6 +30,11 @@ vi.mock("../../src/config/env.js", () => ({
   },
 }));
 
+// The withdraw route pushes a socket event after commit; no socket server here.
+vi.mock("../../src/lib/socket.js", () => ({
+  getIO: () => ({ to: () => ({ emit: () => undefined }) }),
+}));
+
 describe.skipIf(!enabled)("wallet debit under real concurrency (Postgres)", () => {
   let prisma: typeof import("../../src/lib/prisma.js").prisma;
   let debitWallet: typeof import("../../src/lib/wallet.js").debitWallet;
@@ -92,7 +97,9 @@ describe.skipIf(!enabled)("wallet debit under real concurrency (Postgres)", () =
     const { default: betsRouter } = await import("../../src/routes/bets.routes.js");
     app = express();
     app.use(express.json());
+    const { default: walletRouter } = await import("../../src/routes/wallet.routes.js");
     app.use("/bets", betsRouter);
+    app.use("/wallet", walletRouter);
   });
 
   beforeEach(async () => {
@@ -190,5 +197,34 @@ describe.skipIf(!enabled)("wallet debit under real concurrency (Postgres)", () =
     expect((await balance()).toString()).toBe("0");
     expect(await prisma.bet.count()).toBe(10);
     expect(await prisma.transaction.count()).toBe(10);
+  });
+  it("POST /wallet/withdraw: two simultaneous $10 withdrawals on a $10 wallet -> one 200, one 400", async () => {
+    const withdraw = () =>
+      request(app).post("/wallet/withdraw").set("Authorization", `Bearer ${token}`).send({ amount: 10 });
+
+    const [a, b] = await Promise.all([withdraw(), withdraw()]);
+
+    expect([a.status, b.status].sort()).toEqual([200, 400]);
+    expect((await balance()).toString()).toBe("0");
+    const ledger = await prisma.transaction.findMany({ where: { type: "WITHDRAWAL" } });
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0].balanceBefore.toString()).toBe("10");
+    expect(ledger[0].balanceAfter.toString()).toBe("0");
+  });
+
+  it("a $10 bet and a $10 withdrawal at the same moment share one wallet -> exactly one wins", async () => {
+    const auth = { Authorization: `Bearer ${token}` };
+    const [bet, wd] = await Promise.all([
+      request(app).post("/bets").set(auth).send({
+        legs: [{ eventId, bookmaker: "tab", market: "h2h", selection: "Home FC" }],
+        stake: 10,
+      }),
+      request(app).post("/wallet/withdraw").set(auth).send({ amount: 10 }),
+    ]);
+
+    expect([bet.status === 201, wd.status === 200].filter(Boolean)).toHaveLength(1);
+    expect([bet.status, wd.status].filter((s) => s === 400)).toHaveLength(1);
+    expect((await balance()).toString()).toBe("0");
+    expect(await prisma.transaction.count()).toBe(1);
   });
 });
