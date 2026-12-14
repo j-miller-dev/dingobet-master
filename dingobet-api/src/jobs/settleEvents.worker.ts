@@ -1,7 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import { redis } from "../lib/redis.js";
 import { prisma } from "../lib/prisma.js";
-import { fetchScores } from "../services/odds.service.js";
+import { fetchScores, type OddsApiScore } from "../services/odds.service.js";
 import { settleEvent, deriveResult } from "../services/settlement.service.js";
 import logger from "../lib/logger.js";
 
@@ -47,13 +47,13 @@ export const settlementWorker = new Worker(
     let totalSettled = 0;
 
     for (const sport of sports) {
-      let scores: any[];
+      let scores: OddsApiScore[];
       try {
         scores = await fetchScores(sport.id);
-      } catch (err: any) {
+      } catch (err) {
         // 401 means the API key is invalid or quota is exhausted — no point
         // trying remaining sports, they will all fail the same way.
-        if (err?.message?.includes("401")) {
+        if (err instanceof Error && err.message.includes("401")) {
           logger.warn("[settlement] Odds API returned 401 — quota exhausted or invalid key, skipping run");
           return;
         }
@@ -62,7 +62,10 @@ export const settlementWorker = new Worker(
       }
 
       // 2. Filter to only completed events from the API response.
-      const completed = scores.filter((s) => s.completed === true && s.scores);
+      const completed = scores.filter(
+        (s): s is OddsApiScore & { scores: NonNullable<OddsApiScore["scores"]> } =>
+          s.completed === true && !!s.scores,
+      );
 
       for (const apiEvent of completed) {
         // 3. Find the matching event in our DB that still needs settling.

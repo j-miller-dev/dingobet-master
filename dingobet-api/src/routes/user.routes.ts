@@ -1,8 +1,10 @@
 import { authenticate } from "../middleware/auth.middleware.js";
 import { prisma } from "../lib/prisma.js";
+import { Prisma } from "../../prisma/generated/prisma/client.js";
 import { Router, Request, Response } from "express";
 import { validate } from "../middleware/validate.middleware.js";
 import { updateProfileSchema, addFavouriteSchema } from "../schemas/user.schemas.js";
+import logger from "../lib/logger.js";
 
 const router: Router = Router();
 
@@ -40,6 +42,7 @@ router.get("/me", authenticate, async (req: Request, res: Response) => {
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -67,6 +70,7 @@ router.patch("/me", authenticate, validate(updateProfileSchema), async (req: Req
     });
     res.json(user);
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -80,6 +84,7 @@ router.get("/me/favourites", authenticate, async (req: Request, res: Response) =
     });
     res.json(favourites.map((f) => f.sport));
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -91,6 +96,7 @@ router.post("/me/favourites", authenticate, validate(addFavouriteSchema), async 
     await prisma.favouriteSport.create({ data: { userId, sportId } });
     res.status(201).json({ message: "Favourite added" });
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -103,8 +109,10 @@ router.delete("/me/favourites/:sportId", authenticate, async (req: Request, res:
       where: { userId_sportId: { userId, sportId } },
     });
     res.status(204).send();
-  } catch (error: any) {
-    if (error?.code === "P2025") return res.status(404).json({ message: "Favourite not found" });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
+      return res.status(404).json({ message: "Favourite not found" });
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });

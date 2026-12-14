@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import logger from "../lib/logger.js";
 
 // Extend Express's Request type so TypeScript knows about req.user:
 declare global {
@@ -33,6 +34,7 @@ export const authenticate = (
     req.user = { id: decoded.sub, email: decoded.email, role: decoded.role };
     next();
   } catch (error) {
+    logger.debug({ reason: error instanceof Error ? error.name : "unknown" }, "JWT rejected");
     return res.status(401).json({ message: "Unauthorized" });
   }
 };

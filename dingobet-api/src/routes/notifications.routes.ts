@@ -8,6 +8,7 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { authenticate } from "../middleware/auth.middleware.js";
+import logger from "../lib/logger.js";
 
 const router: Router = Router();
 
@@ -27,6 +28,7 @@ router.get("/", authenticate, async (req: Request, res: Response) => {
 
     return res.status(200).json({ notifications, unreadCount });
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     return res.status(500).json({ message: "Server error" });
   }
 });
@@ -45,6 +47,7 @@ router.patch("/:id/read", authenticate, async (req: Request, res: Response) => {
     });
     res.status(204).send();
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -58,6 +61,7 @@ router.post("/read-all", authenticate, async (req: Request, res: Response) => {
     });
     res.status(204).send();
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });

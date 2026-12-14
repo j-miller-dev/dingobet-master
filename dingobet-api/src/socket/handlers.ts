@@ -72,6 +72,7 @@ export const registerSocketHandlers = (io: Server): void => {
       });
       logger.debug({ userId }, "Socket connected");
     } catch (error) {
+      logger.warn({ reason: error instanceof Error ? error.name : "unknown" }, "Socket auth failed");
       socket.disconnect();
       return;
     }
