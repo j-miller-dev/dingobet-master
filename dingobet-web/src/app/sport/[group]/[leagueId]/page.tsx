@@ -7,7 +7,7 @@ import { useRequireAuth } from "@/hooks/useRequireAuth";
 
 export default function LeagueEventsPage() {
   useRequireAuth();
-  const { group, leagueId } = useParams<{ group: string; leagueId: string }>();
+  const { leagueId } = useParams<{ leagueId: string }>();
 
   const { data: events = [], isLoading } = useEvents(leagueId);
 

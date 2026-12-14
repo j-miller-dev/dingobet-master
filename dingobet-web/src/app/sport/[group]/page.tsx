@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { useSports } from "@/hooks/useSports";
 import { useEvents } from "@/hooks/useEvents";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import EventCard from "@/components/events/EventCard";
-import { SkeletonEventCard, ErrorState } from "@/components/ui/Skeleton";
+import { SkeletonEventCard } from "@/components/ui/Skeleton";
 import type { SportEvent } from "@/hooks/useEvents";
 import api from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
@@ -77,7 +77,9 @@ export default function SportGroupPage() {
   }, [sports, decodedGroup]);
 
   // undefined = not yet resolved, null = ALL, string = sport id
-  const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
+  // undefined = nothing picked yet (defaults to the top league), null = "All"
+  const [pickedId, setSelectedId] = useState<string | null | undefined>(undefined);
+  const selectedId = pickedId === undefined ? leagues[0]?.id : pickedId;
   const [selectedMarket, setSelectedMarket] = useState("h2h");
 
   // Reset state synchronously during render when the sport group changes.
@@ -93,13 +95,6 @@ export default function SportGroupPage() {
   const availableMarkets = MARKETS.filter(
     (m) => !(m.key === "spreads" && NO_SPREADS.includes(decodedGroup)),
   );
-
-  // Once leagues load, default to the top one
-  useEffect(() => {
-    if (leagues.length > 0 && selectedId === undefined) {
-      setSelectedId(leagues[0].id);
-    }
-  }, [leagues, selectedId]);
 
   const isReady = selectedId !== undefined;
   const isAll = selectedId === null;

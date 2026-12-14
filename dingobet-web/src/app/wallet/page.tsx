@@ -1,5 +1,6 @@
 "use client";
 
+import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
@@ -85,8 +86,10 @@ export default function WalletPage() {
       setTransactions(txRes.data.data);
       setMode(null);
       setAmount("");
-    } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Something went wrong");
+    } catch (err) {
+      setError(
+        (isAxiosError(err) && err.response?.data?.message) || "Something went wrong",
+      );
     } finally {
       setSubmitting(false);
     }

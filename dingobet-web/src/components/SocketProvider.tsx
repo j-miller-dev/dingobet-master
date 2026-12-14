@@ -65,7 +65,7 @@ export default function SocketProvider({
       socket.off("bet:settled");
       socket.disconnect();
     };
-  }, [token, setBalance, fetchBalance]);
+  }, [token, setBalance, fetchBalance, queryClient]);
 
 
   const toastStyles: Record<string, string> = {

@@ -392,7 +392,7 @@ export default function ProfilePage() {
             <div className="flex items-center justify-between px-5 py-4">
               <div>
                 <p className="text-sm font-semibold text-gray-900">Reset password</p>
-                <p className="text-xs text-gray-500 mt-0.5">Can't remember your current password?</p>
+                <p className="text-xs text-gray-500 mt-0.5">Can&apos;t remember your current password?</p>
               </div>
               <button
                 onClick={handleResetStart}

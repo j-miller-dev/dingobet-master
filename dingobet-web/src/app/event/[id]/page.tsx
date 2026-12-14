@@ -91,14 +91,13 @@ export default function EventDetailPage() {
       .map(([, snap]) => snap);
   }, [event]);
 
-  const [selectedMarket, setSelectedMarket] = useState<string>("h2h");
+  const [pickedMarket, setSelectedMarket] = useState<string>("h2h");
 
-  // Default to first available market once loaded
-  useEffect(() => {
-    if (markets.length > 0 && !markets.find((m) => m.market === selectedMarket)) {
-      setSelectedMarket(markets[0].market);
-    }
-  }, [markets, selectedMarket]);
+  // Fall back to the first available market when the picked one isn't offered
+  // (derived during render rather than synced into state from an effect)
+  const selectedMarket = markets.some((m) => m.market === pickedMarket)
+    ? pickedMarket
+    : (markets[0]?.market ?? pickedMarket);
 
   const activeSnapshot = markets.find((m) => m.market === selectedMarket);
 
