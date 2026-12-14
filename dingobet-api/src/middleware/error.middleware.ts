@@ -4,7 +4,7 @@ import { Request, Response, NextFunction } from "express";
 import logger from "../lib/logger.js";
 
 export function errorHandler(
-  err: any,
+  err: Error,
   _req: Request,
   res: Response,
   _next: NextFunction,
