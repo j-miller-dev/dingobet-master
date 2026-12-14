@@ -10,6 +10,7 @@ import {
   InsufficientFundsError,
   WalletNotFoundError,
 } from "../lib/wallet.js";
+import logger from "../lib/logger.js";
 
 const router: Router = Router();
 //  For the wallet, it's two endpoints:
@@ -30,6 +31,7 @@ router.get("/", async (req: Request, res: Response) => {
     if (!wallet) return res.status(404).json({ message: "Wallet not found." });
     res.json(wallet);
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     return res.status(500).json({ message: "Server error" });
   }
 });
@@ -60,6 +62,7 @@ router.get("/transactions", async (req: Request, res: Response) => {
 
     res.json({ data: transactions, total, hasMore: offset + transactions.length < total });
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     return res.status(500).json({ message: "Server Error" });
   }
 });
@@ -115,6 +118,7 @@ router.post(
 
       res.json({ balance: updated.balance, currency: updated.currency });
     } catch (error) {
+      logger.error({ err: error }, "Request failed");
       res.status(500).json({ message: "Server error" });
     }
   },

@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { prisma } from "../lib/prisma.js";
+import logger from "../lib/logger.js";
 
 const router: Router = Router();
 
@@ -40,6 +41,7 @@ router.get("/", authenticate, async (req: Request, res: Response) => {
     });
     res.json(events);
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -61,6 +63,7 @@ router.get("/:id", authenticate, async (req: Request, res: Response) => {
     if (!event) return res.status(404).json({ message: "Event not found" });
     res.json(event);
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });

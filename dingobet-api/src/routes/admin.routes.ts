@@ -25,6 +25,7 @@ import { settleEventSchema } from "../schemas/admin.schemas.js";
 import { authorise } from "../middleware/authorise.middleware.js";
 import { getIO } from "../lib/socket.js";
 import { settleEvent } from "../services/settlement.service.js";
+import logger from "../lib/logger.js";
 
 const router: Router = Router();
 
@@ -57,6 +58,7 @@ router.post(
       }
       res.json({ message: "Sports synced", count: sports.length });
     } catch (error) {
+      logger.error({ err: error }, "Request failed");
       res.status(500).json({ message: "Sync failed" });
     }
   },
@@ -103,6 +105,7 @@ router.post(
       }
       res.json({ message: "Events synced", count: events.length });
     } catch (error) {
+      logger.error({ err: error }, "Request failed");
       res.status(500).json({ message: "Sync failed" });
     }
   },
@@ -180,7 +183,7 @@ router.post(
                 eventId: dbEvent.id,
                 bookmaker: bookmaker.key,
                 market: market.key,
-                outcomes: market.outcomes as any,
+                outcomes: market.outcomes,
               },
             });
 
@@ -197,6 +200,7 @@ router.post(
 
       res.json({ message: "Odds synced", count: snapshotCount });
     } catch (error) {
+      logger.error({ err: error }, "Request failed");
       res.status(500).json({ message: "Sync failed." });
     }
   },
@@ -300,6 +304,7 @@ router.post(
       const settled = await settleEvent(eventId, result);
       return res.json({ message: "Event settled", settled });
     } catch (error) {
+      logger.error({ err: error }, "Request failed");
       res.status(500).json({ message: "Settlement failed" });
     }
   },
@@ -321,6 +326,7 @@ router.get(
       });
       res.json(events);
     } catch (error) {
+      logger.error({ err: error }, "Request failed");
       res.status(500).json({ message: "Server error" });
     }
   },

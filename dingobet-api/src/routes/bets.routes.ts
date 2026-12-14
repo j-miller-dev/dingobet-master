@@ -9,6 +9,7 @@ import {
 import { validate } from "../middleware/validate.middleware.js";
 import { placeBetSchema } from "../schemas/bets.schema.js";
 import { paginationSchema } from "../schemas/pagination.schemas.js";
+import logger from "../lib/logger.js";
 
 const router: Router = Router();
 
@@ -72,7 +73,7 @@ router.post(
         // 2c. Each snapshot has an `outcomes` JSON array, e.g.:
         // [{ name: "Melbourne Victory", price: 2.5 }, { name: "Sydney FC", price 1.8 }]
         // Find the outcome matching the user's selection to get its price (decimal odds).
-        const outcome = (snapshot.outcomes as any[]).find(
+        const outcome = (snapshot.outcomes as { name: string; price: number }[]).find(
           (o) => o.name === legInput.selection,
         );
         if (!outcome)
@@ -208,6 +209,7 @@ router.get("/", authenticate, async (req: Request, res: Response) => {
 
     res.json({ data: bets, total, hasMore: offset + bets.length < total });
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -227,6 +229,7 @@ router.get("/:id", authenticate, async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Bet not found" });
     res.json(bet);
   } catch (error) {
+    logger.error({ err: error }, "Request failed");
     res.status(500).json({ message: "Server error" });
   }
 });
